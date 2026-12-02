@@ -111,3 +111,18 @@ describe('settleUp', () => {
     expect(transfers).toEqual([{ from: 'b', to: 'a', amountCents: 300 }])
   })
 })
+
+describe('computeSplit with stale or repeated sharers', () => {
+  it('counts each current person once and keeps their first-seen order for the extra cent', () => {
+    const result = computeSplit(
+      bill({
+        items: [{ id: 'i1', label: 'Bread', amountCents: 1201, sharedBy: ['b', 'retired', 'a', 'b'] }],
+        taxCents: 0,
+        tipCents: 0,
+        paidCents: { a: 1201 },
+      }),
+    )
+    const owed = Object.fromEntries(result.shares.map((s) => [s.personId, s.owedCents]))
+    expect(owed).toEqual({ a: 600, b: 601, c: 0 })
+  })
+})
