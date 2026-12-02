@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import { useBill } from './state'
 import type { Bill } from './state'
 
 const STORAGE_KEY = 'split-the-bill/v1'
@@ -236,5 +237,165 @@ describe('clearing the last amount on a bill', () => {
     act(() => tip.focus())
     expect(tip.isConnected).toBe(true)
     expect(document.activeElement).toBe(tip)
+  })
+})
+
+describe('replace-bill confirmation', () => {
+  it('drops an open Clear bill question once the bill it asked about is replaced', () => {
+    seed({ people: [{ id: 'a', name: 'Ada' }] })
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: true,
+      addEventListener() {},
+      removeEventListener() {},
+    }) as unknown as typeof window.matchMedia
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Clear bill' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Ada' }))
+    const welcome = screen.getByText('Start with your table.').closest('section')!
+    fireEvent.click(within(welcome).getByRole('button', { name: 'Load a sample bill' }))
+    expect(screen.getByDisplayValue('Ribeye')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Yes, clear bill' })).toBeNull()
+  })
+
+  it('closes on Escape and gives focus back to the button that opened it', () => {
+    seed(twoPeopleOneDish)
+    render(<App />)
+    const clear = screen.getByRole('button', { name: 'Clear bill' })
+    clear.focus()
+    fireEvent.click(clear)
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Keep this bill' }), { key: 'Escape' })
+    expect(screen.queryByRole('group', { name: 'Confirm replacing bill' })).toBeNull()
+    expect(document.activeElement).toBe(clear)
+  })
+
+  it('ignores Escape pressed outside the question', () => {
+    seed(twoPeopleOneDish)
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Clear bill' }))
+    const name = screen.getByRole('textbox', { name: 'Add someone' })
+    name.focus()
+    fireEvent.keyDown(name, { key: 'Escape' })
+    expect(screen.getByRole('group', { name: 'Confirm replacing bill' })).toBeTruthy()
+    expect(document.activeElement).toBe(name)
+  })
+
+  it('gives focus back to the opening button when Keep this bill is chosen', () => {
+    seed(twoPeopleOneDish)
+    render(<App />)
+    const clear = screen.getByRole('button', { name: 'Clear bill' })
+    clear.focus()
+    fireEvent.click(clear)
+    fireEvent.click(screen.getByRole('button', { name: 'Keep this bill' }))
+    expect(document.activeElement).toBe(clear)
+  })
+
+  it('gives focus back to Load a sample bill when its question is closed with Escape', () => {
+    seed(twoPeopleOneDish)
+    render(<App />)
+    const sample = screen.getByRole('button', { name: 'Load a sample bill' })
+    act(() => sample.focus())
+    fireEvent.click(sample)
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Keep this bill' }), { key: 'Escape' })
+    expect(screen.queryByRole('group', { name: 'Confirm replacing bill' })).toBeNull()
+    expect(document.activeElement).toBe(sample)
+  })
+
+  it('keeps focus on Load a sample bill after Yes, load sample', () => {
+    seed(twoPeopleOneDish)
+    render(<App />)
+    const sample = screen.getByRole('button', { name: 'Load a sample bill' })
+    fireEvent.click(sample)
+    const yes = screen.getByRole('button', { name: 'Yes, load sample' })
+    act(() => yes.focus())
+    fireEvent.click(yes)
+    expect(screen.getByDisplayValue('Ribeye')).toBeTruthy()
+    expect(document.activeElement).toBe(sample)
+  })
+
+  it('moves focus into the question when the other button switches it, so Escape still closes it', () => {
+    seed(twoPeopleOneDish)
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Clear bill' }))
+    const sample = screen.getByRole('button', { name: 'Load a sample bill' })
+    act(() => sample.focus())
+    fireEvent.click(sample)
+    expect(screen.getByRole('button', { name: 'Yes, load sample' })).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep this bill' }))
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(screen.queryByRole('group', { name: 'Confirm replacing bill' })).toBeNull()
+    expect(document.activeElement).toBe(sample)
+  })
+
+  it('moves focus back into the question when its own button is pressed again', () => {
+    seed(twoPeopleOneDish)
+    render(<App />)
+    const clear = screen.getByRole('button', { name: 'Clear bill' })
+    fireEvent.click(clear)
+    act(() => clear.focus())
+    fireEvent.click(clear)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep this bill' }))
+  })
+
+  it('focuses Add someone when Keep this bill closes a question whose opener is disabled', () => {
+    vi.useFakeTimers()
+    seed({ people: [{ id: 'a', name: 'Ada' }] })
+    render(<App />)
+    const clear = screen.getByRole<HTMLButtonElement>('button', { name: 'Clear bill' })
+    fireEvent.click(clear)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Ada' }))
+    act(() => vi.advanceTimersByTime(180))
+    expect(clear.disabled).toBe(true)
+
+    const keep = screen.getByRole('button', { name: 'Keep this bill' })
+    act(() => keep.focus())
+    fireEvent.click(keep)
+    expect(screen.queryByRole('group', { name: 'Confirm replacing bill' })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Add someone' }))
+  })
+
+  it('leaves focus on the sample button when its replacement invalidates a queued clear', () => {
+    vi.useFakeTimers()
+    seed({ people: [{ id: 'a', name: 'Ada' }] })
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Clear bill' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Ada' }))
+    act(() => vi.advanceTimersByTime(180))
+
+    const footer = screen.getByText('Good food. No loose ends.').closest('footer')!
+    const sample = within(footer).getByRole('button', { name: 'Load a sample bill' })
+    const confirmClear = screen.getByRole('button', { name: 'Yes, clear bill' })
+    act(() => sample.focus())
+    act(() => {
+      fireEvent.click(sample)
+      expect(confirmClear.isConnected).toBe(true)
+      fireEvent.click(confirmClear)
+    })
+    expect(screen.queryByRole('group', { name: 'Confirm replacing bill' })).toBeNull()
+    expect(screen.getByDisplayValue('Ribeye')).toBeTruthy()
+    expect(document.activeElement).toBe(sample)
+  })
+
+  it('focuses Add someone after confirming Clear bill', () => {
+    seed(twoPeopleOneDish)
+    render(<App />)
+    const clear = screen.getByRole<HTMLButtonElement>('button', { name: 'Clear bill' })
+    fireEvent.click(clear)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep this bill' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, clear bill' }))
+    expect(clear.disabled).toBe(true)
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Add someone' }))
+  })
+
+  it('rejects loading a sample when its confirmation is queued behind a clear', () => {
+    seed(twoPeopleOneDish)
+    const { result } = renderHook(useBill)
+    const beforeClear = result.current
+    act(() => {
+      beforeClear.actions.clear()
+      beforeClear.actions.loadSample(beforeClear.billVersion)
+    })
+    expect(result.current.bill.people).toHaveLength(0)
+    expect(result.current.billVersion).toBe(beforeClear.billVersion + 1)
   })
 })
