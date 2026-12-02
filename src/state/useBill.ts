@@ -88,13 +88,14 @@ export interface BillActions {
   setPaid: (personId: PersonId, cents: number) => void
   /** Mark one person as having covered the whole bill. */
   payAll: (personId: PersonId) => void
-  loadSample: () => void
-  clear: () => void
+  loadSample: (expectedVersion?: number) => void
+  clear: (expectedVersion?: number) => void
 }
 
 export interface UseBill {
   bill: Bill
   billVersion: number
+  confirmedClearVersion: number | null
   result: SplitResult
   issues: Issue[]
   /** True when the numbers cannot be trusted, so the settle-up should be held back. */
@@ -117,7 +118,11 @@ export interface UseBill {
  * lib functions directly.
  */
 export function useBill(): UseBill {
-  const [{ bill, billVersion }, setBillState] = useState(() => ({ bill: load(), billVersion: 0 }))
+  const [{ bill, billVersion, confirmedClearVersion }, setBillState] = useState(() => ({
+    bill: load(),
+    billVersion: 0,
+    confirmedClearVersion: null as number | null,
+  }))
   const [currency, setCurrency] = useState(loadCurrency)
 
   useEffect(() => {
@@ -164,8 +169,16 @@ export function useBill(): UseBill {
         return { ...current, bill: update(current.bill) }
       })
     }
-    const replaceBill = (nextBill: Bill) => {
-      setBillState((current) => ({ bill: nextBill, billVersion: current.billVersion + 1 }))
+    const replaceBill = (nextBill: Bill, expectedVersion?: number) => {
+      setBillState((current) => {
+        if (expectedVersion !== undefined && current.billVersion !== expectedVersion) return current
+        const nextVersion = current.billVersion + 1
+        return {
+          bill: nextBill,
+          billVersion: nextVersion,
+          confirmedClearVersion: nextBill === EMPTY_BILL && expectedVersion !== undefined ? nextVersion : null,
+        }
+      })
     }
 
     return {
@@ -256,11 +269,11 @@ export function useBill(): UseBill {
           return { ...b, paidCents: { [personId]: total } }
         })
       },
-      loadSample() {
-        replaceBill(SAMPLE_BILL)
+      loadSample(expectedVersion) {
+        replaceBill(SAMPLE_BILL, expectedVersion)
       },
-      clear() {
-        replaceBill(EMPTY_BILL)
+      clear(expectedVersion) {
+        replaceBill(EMPTY_BILL, expectedVersion)
       },
     }
   }, [billVersion])
@@ -268,6 +281,7 @@ export function useBill(): UseBill {
   return {
     bill,
     billVersion,
+    confirmedClearVersion,
     result,
     issues,
     hasErrors,

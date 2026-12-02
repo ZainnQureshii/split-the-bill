@@ -1,12 +1,27 @@
 import { useState } from 'react'
 import type { UseBill } from '../state'
 
-type BillFooterProps = Pick<UseBill, 'actions'> & {
+type BillFooterProps = Pick<UseBill, 'actions' | 'billVersion'> & {
   empty: boolean
 }
 
-export function BillFooter({ actions, empty }: BillFooterProps) {
-  const [confirm, setConfirm] = useState<'clear' | 'sample' | null>(null)
+type PendingConfirmation = {
+  action: 'clear' | 'sample'
+  billVersion: number
+  opener: HTMLButtonElement
+}
+
+export function BillFooter({ actions, billVersion, empty }: BillFooterProps) {
+  const [pending, setPending] = useState<PendingConfirmation | null>(null)
+  const confirm = pending?.billVersion === billVersion ? pending : null
+  if (pending && !confirm) setPending(null)
+
+  const cancelConfirmation = () => {
+    if (!confirm) return
+    setPending(null)
+    const target = confirm.opener.disabled ? document.getElementById('new-person') : confirm.opener
+    target?.focus()
+  }
 
   return (
     <footer>
@@ -14,33 +29,46 @@ export function BillFooter({ actions, empty }: BillFooterProps) {
       <div>
         <button
           className="text-button"
-          onClick={() => empty ? actions.loadSample() : setConfirm('sample')}
+          onClick={e => {
+            if (empty) actions.loadSample()
+            else setPending({ action: 'sample', billVersion, opener: e.currentTarget })
+          }}
         >
           Load a sample bill
         </button>
         <button
           className="text-button"
           disabled={empty}
-          onClick={() => setConfirm('clear')}
+          onClick={e => setPending({ action: 'clear', billVersion, opener: e.currentTarget })}
         >
           Clear bill
         </button>
       </div>
       {confirm && (
-        <div className="confirm" role="group" aria-label="Confirm replacing bill">
+        <div
+          className="confirm"
+          role="group"
+          aria-label="Confirm replacing bill"
+          onKeyDown={e => {
+            if (e.key === 'Escape') cancelConfirmation()
+          }}
+        >
           <p>
-            {confirm === 'clear' ? 'Clear this bill and start fresh?' : 'Replace this bill with the sample?'}
+            {confirm.action === 'clear' ? 'Clear this bill and start fresh?' : 'Replace this bill with the sample?'}
           </p>
           <button
             onClick={() => {
-              if (confirm === 'clear') actions.clear()
-              else actions.loadSample()
-              setConfirm(null)
+              setPending(null)
+              if (confirm.action === 'clear') actions.clear(confirm.billVersion)
+              else {
+                actions.loadSample(confirm.billVersion)
+                confirm.opener.focus()
+              }
             }}
           >
-            Yes, {confirm === 'clear' ? 'clear bill' : 'load sample'}
+            Yes, {confirm.action === 'clear' ? 'clear bill' : 'load sample'}
           </button>
-          <button autoFocus onClick={() => setConfirm(null)}>Keep this bill</button>
+          <button autoFocus onClick={cancelConfirmation}>Keep this bill</button>
         </div>
       )}
     </footer>

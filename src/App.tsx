@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { CURRENCY_OPTIONS, useBill } from './state'
 import { AnswerColumn } from './ui/AnswerColumn'
 import { BillFooter } from './ui/BillFooter'
@@ -9,10 +9,13 @@ import { People } from './ui/People'
 
 export default function App() {
   const billState = useBill()
-  const { bill, currency, setCurrency, actions } = billState
+  const { bill, billVersion, confirmedClearVersion, currency, setCurrency, actions } = billState
   // While someone is typing an amount, clearing the bill's last one must not swap the page
   // to the empty state under their cursor; it does so once focus leaves that field.
   const [editing, setEditing] = useState(false)
+  useLayoutEffect(() => {
+    if (confirmedClearVersion !== null) document.getElementById('new-person')?.focus()
+  }, [confirmedClearVersion])
   const billIsEmpty =
     bill.people.length === 0 &&
     bill.items.length === 0 &&
@@ -52,7 +55,7 @@ export default function App() {
           <h2>Start with your table.</h2>
           <p>Add everyone who ate, enter the dishes, then tap who shared each one.</p>
           <a className="button primary" href="#new-person">Add people ↓</a>
-          <button className="text-button" onClick={actions.loadSample}>
+          <button className="text-button" onClick={() => actions.loadSample()}>
             Load a sample bill
           </button>
         </section>
@@ -78,7 +81,7 @@ export default function App() {
         </div>
         <AnswerColumn {...billState} empty={empty} />
       </div>
-      <BillFooter actions={actions} empty={empty} />
+      <BillFooter actions={actions} billVersion={billVersion} empty={empty} />
     </main>
   )
 }
