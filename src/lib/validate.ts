@@ -1,4 +1,5 @@
 import { formatCents } from './money'
+import { activeSharerIds } from './sharers'
 import type { Bill, Issue } from './types'
 
 /**
@@ -11,6 +12,7 @@ import type { Bill, Issue } from './types'
 export function validateBill(bill: Bill, currency = 'EUR'): Issue[] {
   const issues: Issue[] = []
   const { people, items, taxCents, tipCents, paidCents } = bill
+  const currentPersonIds = new Set(people.map((p) => p.id))
   const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? 'Someone'
 
   if (people.length === 0) {
@@ -46,7 +48,7 @@ export function validateBill(bill: Bill, currency = 'EUR'): Issue[] {
 
   for (const item of items) {
     const label = item.label.trim() || 'An unnamed item'
-    if (item.sharedBy.length === 0) {
+    if (activeSharerIds(item.sharedBy, currentPersonIds).length === 0) {
       issues.push({
         level: 'error',
         code: 'item-unassigned',

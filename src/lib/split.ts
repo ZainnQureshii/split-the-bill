@@ -1,5 +1,6 @@
 import { prorate, splitEvenly } from './money'
 import { settleUp } from './settle'
+import { activeSharerIds } from './sharers'
 import type { Bill, PersonShare, SplitResult } from './types'
 
 /**
@@ -13,10 +14,11 @@ import type { Bill, PersonShare, SplitResult } from './types'
 export function computeSplit(bill: Bill): SplitResult {
   const { people, items, taxCents, tipCents, paidCents } = bill
 
+  const currentPersonIds = new Set(people.map((p) => p.id))
   const subtotalByPerson = new Map<string, number>(people.map((p) => [p.id, 0]))
 
   for (const item of items) {
-    const sharers = item.sharedBy.filter((id) => subtotalByPerson.has(id))
+    const sharers = activeSharerIds(item.sharedBy, currentPersonIds)
     if (sharers.length === 0) continue
     const parts = splitEvenly(item.amountCents, sharers.length)
     sharers.forEach((id, i) => {
