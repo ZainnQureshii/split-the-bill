@@ -238,3 +238,26 @@ describe('clearing the last amount on a bill', () => {
     expect(document.activeElement).toBe(tip)
   })
 })
+
+describe('bill totals agree everywhere', () => {
+  it('uses the same total for the headline, the tip preset, the payment check and Paid it all', () => {
+    seed({
+      ...twoPeopleOneDish,
+      items: [{ id: 'i1', label: 'Pizza', amountCents: 103, sharedBy: [] }],
+      taxCents: 7,
+      paidCents: { a: 104 },
+    })
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: '15%' }))
+    expect(screen.getByText('€1.25')).toBeTruthy()
+    expect(screen.getByText(/Payments come to €0\.21 less than the bill/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Ada paid it all' }))
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)!)
+    expect(saved.tipCents).toBe(15)
+    expect(saved.paidCents).toEqual({ a: 125 })
+    expect(screen.queryByText(/Payments come to/)).toBeNull()
+    expect(screen.getByText('Pizza is not assigned to anyone.')).toBeTruthy()
+    const settleUp = screen.getByRole('region', { name: 'Settle up' })
+    expect(within(settleUp).getByText(/Settle-up on hold/)).toBeTruthy()
+  })
+})
