@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { UseBill } from '../state'
 
 type BillFooterProps = Pick<UseBill, 'actions' | 'billVersion'> & {
@@ -9,12 +9,20 @@ type PendingConfirmation = {
   action: 'clear' | 'sample'
   billVersion: number
   opener: HTMLButtonElement
+  /** Changes on every opening, so the question remounts and its autoFocus moves focus into it. */
+  openId: number
 }
 
 export function BillFooter({ actions, billVersion, empty }: BillFooterProps) {
   const [pending, setPending] = useState<PendingConfirmation | null>(null)
+  const openCount = useRef(0)
   const confirm = pending?.billVersion === billVersion ? pending : null
   if (pending && !confirm) setPending(null)
+
+  const openConfirmation = (action: PendingConfirmation['action'], opener: HTMLButtonElement) => {
+    openCount.current += 1
+    setPending({ action, billVersion, opener, openId: openCount.current })
+  }
 
   const cancelConfirmation = () => {
     if (!confirm) return
@@ -31,7 +39,7 @@ export function BillFooter({ actions, billVersion, empty }: BillFooterProps) {
           className="text-button"
           onClick={e => {
             if (empty) actions.loadSample()
-            else setPending({ action: 'sample', billVersion, opener: e.currentTarget })
+            else openConfirmation('sample', e.currentTarget)
           }}
         >
           Load a sample bill
@@ -39,13 +47,14 @@ export function BillFooter({ actions, billVersion, empty }: BillFooterProps) {
         <button
           className="text-button"
           disabled={empty}
-          onClick={e => setPending({ action: 'clear', billVersion, opener: e.currentTarget })}
+          onClick={e => openConfirmation('clear', e.currentTarget)}
         >
           Clear bill
         </button>
       </div>
       {confirm && (
         <div
+          key={confirm.openId}
           className="confirm"
           role="group"
           aria-label="Confirm replacing bill"

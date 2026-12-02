@@ -312,6 +312,30 @@ describe('replace-bill confirmation', () => {
     expect(document.activeElement).toBe(sample)
   })
 
+  it('moves focus into the question when the other button switches it, so Escape still closes it', () => {
+    seed(twoPeopleOneDish)
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Clear bill' }))
+    const sample = screen.getByRole('button', { name: 'Load a sample bill' })
+    act(() => sample.focus())
+    fireEvent.click(sample)
+    expect(screen.getByRole('button', { name: 'Yes, load sample' })).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep this bill' }))
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(screen.queryByRole('group', { name: 'Confirm replacing bill' })).toBeNull()
+    expect(document.activeElement).toBe(sample)
+  })
+
+  it('moves focus back into the question when its own button is pressed again', () => {
+    seed(twoPeopleOneDish)
+    render(<App />)
+    const clear = screen.getByRole('button', { name: 'Clear bill' })
+    fireEvent.click(clear)
+    act(() => clear.focus())
+    fireEvent.click(clear)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep this bill' }))
+  })
+
   it('focuses Add someone when Keep this bill closes a question whose opener is disabled', () => {
     vi.useFakeTimers()
     seed({ people: [{ id: 'a', name: 'Ada' }] })
