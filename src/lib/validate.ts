@@ -1,3 +1,4 @@
+import { billTotals } from './billTotals'
 import { formatCents } from './money'
 import type { Bill, Issue } from './types'
 
@@ -78,8 +79,7 @@ export function validateBill(bill: Bill, currency = 'EUR'): Issue[] {
     issues.push({ level: 'error', code: 'negative-tip', message: 'Tip cannot be negative.' })
   }
 
-  const totalCents =
-    items.reduce((sum, item) => sum + item.amountCents, 0) + taxCents + tipCents
+  const { totalCents } = billTotals(bill)
   const paidTotal = people.reduce((sum, p) => sum + (paidCents[p.id] ?? 0), 0)
   const drift = paidTotal - totalCents
 

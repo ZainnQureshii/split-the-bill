@@ -1,3 +1,4 @@
+import { billTotals } from './billTotals'
 import { prorate, splitEvenly } from './money'
 import { settleUp } from './settle'
 import type { Bill, PersonShare, SplitResult } from './types'
@@ -45,11 +46,8 @@ export function computeSplit(bill: Bill): SplitResult {
     }
   })
 
-  const subtotalCents = items.reduce((sum, item) => sum + item.amountCents, 0)
-
   return {
-    subtotalCents,
-    totalCents: subtotalCents + taxCents + tipCents,
+    ...billTotals(bill),
     shares,
     transfers: settleUp(shares),
   }
