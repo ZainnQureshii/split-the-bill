@@ -238,3 +238,24 @@ describe('clearing the last amount on a bill', () => {
     expect(document.activeElement).toBe(tip)
   })
 })
+
+describe('saved bill with stale sharers', () => {
+  const paidByAda = { paidCents: { a: 1200 } }
+
+  it('splits a dish once per person even when a saved bill lists someone twice', () => {
+    seed({ ...twoPeopleOneDish, ...paidByAda, items: [{ id: 'i1', label: 'Pizza', amountCents: 1200, sharedBy: ['a', 'a', 'b'] }] })
+    render(<App />)
+    const settle = within(screen.getByRole('region', { name: 'Settle up' }))
+    expect(settle.getByText('1 payment and you’re even.')).toBeTruthy()
+    expect(settle.getByText('€6.00')).toBeTruthy()
+  })
+
+  it('holds the settle-up when a dish is shared only by people no longer on the bill', () => {
+    seed({ ...twoPeopleOneDish, ...paidByAda, items: [{ id: 'i1', label: 'Pizza', amountCents: 1200, sharedBy: ['retired'] }] })
+    render(<App />)
+    const settle = within(screen.getByRole('region', { name: 'Settle up' }))
+    expect(settle.queryByText('Everyone is square.')).toBeNull()
+    expect(settle.getByText(/Settle-up on hold/)).toBeTruthy()
+    expect(screen.getByText('Pizza is not assigned to anyone.')).toBeTruthy()
+  })
+})
