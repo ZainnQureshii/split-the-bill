@@ -238,3 +238,42 @@ describe('clearing the last amount on a bill', () => {
     expect(document.activeElement).toBe(tip)
   })
 })
+
+describe('replace-bill confirmation', () => {
+  it('drops an open Clear bill question once the bill it asked about is replaced', () => {
+    seed({ people: [{ id: 'a', name: 'Ada' }] })
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: true,
+      addEventListener() {},
+      removeEventListener() {},
+    }) as unknown as typeof window.matchMedia
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Clear bill' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Ada' }))
+    const welcome = screen.getByText('Start with your table.').closest('section')!
+    fireEvent.click(within(welcome).getByRole('button', { name: 'Load a sample bill' }))
+    expect(screen.getByDisplayValue('Ribeye')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Yes, clear bill' })).toBeNull()
+  })
+
+  it('closes on Escape and gives focus back to the button that opened it', () => {
+    seed(twoPeopleOneDish)
+    render(<App />)
+    const clear = screen.getByRole('button', { name: 'Clear bill' })
+    clear.focus()
+    fireEvent.click(clear)
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Keep this bill' }), { key: 'Escape' })
+    expect(screen.queryByRole('group', { name: 'Confirm replacing bill' })).toBeNull()
+    expect(document.activeElement).toBe(clear)
+  })
+
+  it('gives focus back to the opening button when Keep this bill is chosen', () => {
+    seed(twoPeopleOneDish)
+    render(<App />)
+    const clear = screen.getByRole('button', { name: 'Clear bill' })
+    clear.focus()
+    fireEvent.click(clear)
+    fireEvent.click(screen.getByRole('button', { name: 'Keep this bill' }))
+    expect(document.activeElement).toBe(clear)
+  })
+})
