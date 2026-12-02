@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { billSubtotalCents, billTotals } from '../lib/billTotals'
 import { formatCents } from '../lib/money'
 import { computeSplit } from '../lib/split'
 import { validateBill } from '../lib/validate'
@@ -242,7 +243,7 @@ export function useBill(): UseBill {
       },
       setTipPercent(percent) {
         patch((b) => {
-          const subtotal = b.items.reduce((sum, it) => sum + it.amountCents, 0)
+          const subtotal = billSubtotalCents(b.items)
           return { ...b, tipCents: tipForPercent(subtotal, percent) }
         })
       },
@@ -251,9 +252,8 @@ export function useBill(): UseBill {
       },
       payAll(personId) {
         patch((b) => {
-          const total =
-            b.items.reduce((sum, it) => sum + it.amountCents, 0) + b.taxCents + b.tipCents
-          return { ...b, paidCents: { [personId]: total } }
+          const { totalCents } = billTotals(b)
+          return { ...b, paidCents: { [personId]: totalCents } }
         })
       },
       loadSample() {
